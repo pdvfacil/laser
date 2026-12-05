@@ -1078,8 +1078,14 @@ $('loginForm').addEventListener('submit', async ev => {
     return;
   }
   btn.disabled = true; btn.textContent = 'Entrando...';
-  try { await signInWithEmailAndPassword(auth, loginToEmail($('loginEmail').value), $('loginPassword').value); }
-  catch(e){ errEl.textContent = 'Usuário ou senha inválidos.'; }
+  const v = $('loginEmail').value, pw = $('loginPassword').value;
+  // Aceita o que foi digitado como e-mail ou como nome de usuário (ex.: quem cadastrou o e-mail como nome).
+  const tentativas = [...new Set([loginToEmail(v), normalizeUsername(v) + '@' + USER_DOMAIN])];
+  let ok = false;
+  for (const em of tentativas){
+    try { await signInWithEmailAndPassword(auth, em, pw); ok = true; break; } catch(e){}
+  }
+  try { if (!ok) errEl.textContent = 'Usuário ou senha inválidos.'; }
   finally { btn.disabled = false; btn.textContent = 'Entrar'; }
 });
 $('logoutBtn').addEventListener('click', () => signOut(auth));
