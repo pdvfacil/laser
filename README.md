@@ -78,7 +78,7 @@ usuário + senha). Isso só acontece uma vez: depois disso, novos usuários são
 | `operador` | Ver, imprimir e lançar/editar/excluir gravações |
 | `admin`    | Tudo: listas, comissão MiLaser, planilha e usuários |
 
-O **dono** (quem fez o primeiro acesso) aparece como "Dono" e não pode ser alterado nem excluído
+O usuário que fez o primeiro acesso aparece como "Protegido" e não pode ser alterado nem excluído
 por outros administradores — a proteção está nas regras do Firestore.
 
 Todos entram só com **nome de usuário e senha** (internamente o Firebase usa

@@ -1331,7 +1331,7 @@ function renderUsers(users){
     const lr = u.role || '';
     return `<tr>
       <td>${esc(displayUser(u.email, u.usuario, u.nome))}${me ? ' <span style="color:var(--text-soft);font-size:.72rem;">(você)</span>' : ''}</td>
-      <td>${dono ? '<span class="role-badge role-admin">👑 Dono (protegido)</span>' : me ? '<span class="role-badge role-admin">Administrador</span>' :
+      <td>${dono ? '<span class="role-badge role-admin">🔒 Protegido</span>' : me ? '<span class="role-badge role-admin">Administrador</span>' :
         `<select data-uid="${esc(u.id)}">
           <option value=""${lr === '' ? ' selected' : ''}>Sem acesso</option>
           <option value="leitura"${lr === 'leitura' ? ' selected' : ''}>Somente Leitura</option>
