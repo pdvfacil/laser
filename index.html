@@ -1066,9 +1066,10 @@ onAuthStateChanged(auth, user => {
 });
 
 // Primeiro acesso: enquanto não existe config/setup, a tela de login cria o administrador.
-let firstRun = false;
+let firstRun = false, ownerUid = null;
 getDoc(setupRef).then(snap => {
   firstRun = !snap.exists();
+  ownerUid = snap.exists() ? snap.data().uid : null;
   $('setupTitle').classList.toggle('hidden', !firstRun);
   $('loginPass2Field').classList.toggle('hidden', !firstRun);
   $('loginEmailLabel').textContent = firstRun ? 'Seu nome de usuário' : 'Usuário';
@@ -1326,10 +1327,11 @@ $('importFile').addEventListener('change', async ev => {
 function renderUsers(users){
   $('usersBody').innerHTML = users.map(u => {
     const me = auth.currentUser && u.id === auth.currentUser.uid;
+    const dono = ownerUid && u.id === ownerUid;
     const lr = u.role || '';
     return `<tr>
       <td>${esc(displayUser(u.email, u.usuario, u.nome))}${me ? ' <span style="color:var(--text-soft);font-size:.72rem;">(você)</span>' : ''}</td>
-      <td>${me ? '<span class="role-badge role-admin">Administrador</span>' :
+      <td>${dono ? '<span class="role-badge role-admin">👑 Dono (protegido)</span>' : me ? '<span class="role-badge role-admin">Administrador</span>' :
         `<select data-uid="${esc(u.id)}">
           <option value=""${lr === '' ? ' selected' : ''}>Sem acesso</option>
           <option value="leitura"${lr === 'leitura' ? ' selected' : ''}>Somente Leitura</option>

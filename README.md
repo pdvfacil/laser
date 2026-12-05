@@ -48,9 +48,14 @@ service cloud.firestore {
       allow create: if request.auth != null && !setupDone() &&
         getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.role == 'admin';
     }
+    // Dono do painel = quem fez o primeiro acesso (uid gravado em config/setup).
+    // Nenhum outro administrador consegue alterar ou excluir o dono.
+    function ownerUid() { return get(/databases/$(database)/documents/config/setup).data.uid; }
+
     match /usuarios/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow read, write: if isAdmin();
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin() && (uid != ownerUid() || request.auth.uid == uid);
       allow create: if request.auth != null && request.auth.uid == uid && !setupDone() &&
         existsAfter(/databases/$(database)/documents/config/setup) &&
         request.resource.data.role == 'admin';
@@ -72,6 +77,9 @@ usuário + senha). Isso só acontece uma vez: depois disso, novos usuários são
 | `leitura`  | Ver e imprimir |
 | `operador` | Ver, imprimir e lançar/editar/excluir gravações |
 | `admin`    | Tudo: listas, comissão MiLaser, planilha e usuários |
+
+O **dono** (quem fez o primeiro acesso) aparece como "Dono" e não pode ser alterado nem excluído
+por outros administradores — a proteção está nas regras do Firestore.
 
 Todos entram só com **nome de usuário e senha** (internamente o Firebase usa
 `nome@gamercell.local`, que nunca recebe e-mail).
