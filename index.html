@@ -463,6 +463,7 @@
     <div class="header-actions">
       <span class="userEmail" id="userEmailLabel"></span>
       <button class="btn btn-ghost btn-sm hidden" id="openSettingsBtn" title="Configurações">⚙️ Configurações</button>
+      <button class="btn btn-ghost btn-sm" id="openPassBtn" title="Trocar minha senha">🔑 Trocar senha</button>
       <button class="btn btn-ghost btn-sm" id="logoutBtn">Sair</button>
     </div>
   </header>
@@ -575,6 +576,28 @@
   </div>
 </div>
 
+<!-- ============ MODAL: trocar senha ============ -->
+<div class="modal-overlay hidden" id="passOverlay">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-head">
+      <h2>Trocar minha senha</h2>
+      <button class="modal-close" id="closePassBtn" aria-label="Fechar">×</button>
+    </div>
+    <form id="passForm">
+      <div class="field"><label for="pAtual">Senha atual</label><input id="pAtual" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label for="pNova">Nova senha</label><input id="pNova" type="password" autocomplete="new-password" minlength="6" required placeholder="mín. 6 caracteres"></div>
+      <div class="field"><label for="pNova2">Repita a nova senha</label><input id="pNova2" type="password" autocomplete="new-password" required></div>
+      <label class="show-pass"><input type="checkbox" id="pShow"> Mostrar senhas</label>
+      <p class="form-error" id="passError"></p>
+      <p class="form-success" id="passOk"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="cancelPassBtn">Fechar</button>
+        <button type="submit" class="btn btn-primary" id="savePassBtn">Salvar nova senha</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- ============ MODAL: configurações ============ -->
 <div class="modal-overlay hidden" id="settingsOverlay">
   <div class="modal wide">
@@ -649,7 +672,7 @@
 
 <script type="module">
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 import { getFirestore, collection, addDoc, setDoc, updateDoc, deleteDoc, doc, onSnapshot, getDoc, serverTimestamp, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
 
 const MESES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
@@ -1112,6 +1135,37 @@ $('loginForm').addEventListener('submit', async ev => {
   finally { btn.disabled = false; btn.textContent = 'Entrar'; }
 });
 $('logoutBtn').addEventListener('click', () => signOut(auth));
+// ---- Trocar a própria senha ----
+const passOverlay = $('passOverlay');
+function openPass(){ $('passForm').reset(); $('passError').textContent = ''; $('passOk').textContent = ''; ['pAtual','pNova','pNova2'].forEach(id => $(id).type = 'password'); passOverlay.classList.remove('hidden'); $('pAtual').focus(); }
+function closePass(){ passOverlay.classList.add('hidden'); }
+$('openPassBtn').addEventListener('click', openPass);
+$('closePassBtn').addEventListener('click', closePass);
+$('cancelPassBtn').addEventListener('click', closePass);
+passOverlay.addEventListener('click', ev => { if (ev.target === passOverlay) closePass(); });
+$('pShow').addEventListener('change', ev => { ['pAtual','pNova','pNova2'].forEach(id => $(id).type = ev.target.checked ? 'text' : 'password'); });
+$('passForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const err = $('passError'), ok = $('passOk'); err.textContent = ''; ok.textContent = '';
+  const atual = $('pAtual').value, nova = $('pNova').value;
+  if (nova.length < 6){ err.textContent = 'A nova senha precisa ter no mínimo 6 caracteres.'; return; }
+  if (nova !== $('pNova2').value){ err.textContent = 'As novas senhas não conferem.'; return; }
+  if (nova === atual){ err.textContent = 'A nova senha é igual à atual.'; return; }
+  const btn = $('savePassBtn'); btn.disabled = true; btn.textContent = 'Salvando...';
+  try {
+    const u = auth.currentUser;
+    await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, atual));
+    await updatePassword(u, nova);
+    $('passForm').reset();
+    ok.textContent = 'Senha alterada! Use a nova senha no próximo login.';
+  } catch(e){
+    err.textContent = (e.code === 'auth/wrong-password' || e.code === 'auth/invalid-credential' || e.code === 'auth/invalid-login-credentials')
+      ? 'A senha atual está errada.'
+      : e.code === 'auth/too-many-requests' ? 'Muitas tentativas. Espere alguns minutos e tente de novo.'
+      : 'Não foi possível trocar a senha: ' + e.message;
+  } finally { btn.disabled = false; btn.textContent = 'Salvar nova senha'; }
+});
+
 $('showPass').addEventListener('change', ev => {
   const t = ev.target.checked ? 'text' : 'password';
   $('loginPassword').type = t; $('loginPassword2').type = t;
@@ -1195,7 +1249,8 @@ $('cancelSettingsBtn').addEventListener('click', closeSettings);
 settingsOverlay.addEventListener('click', ev => { if (ev.target === settingsOverlay) closeSettings(); });
 document.addEventListener('keydown', ev => {
   if (ev.key !== 'Escape') return;
-  if (!overlay.classList.contains('hidden')) closeModal();
+  if (!passOverlay.classList.contains('hidden')) closePass();
+  else if (!overlay.classList.contains('hidden')) closeModal();
   else if (!settingsOverlay.classList.contains('hidden')) closeSettings();
 });
 
