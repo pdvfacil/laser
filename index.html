@@ -746,6 +746,26 @@ syncEntriesFilter();
 
 // ---------------- Gráficos ----------------
 let charts = [];
+// Escreve o valor em cima de cada coluna (só nos gráficos de barras em R$; meses zerados ficam sem rótulo)
+const valueLabels = {
+  id:'valueLabels',
+  afterDatasetsDraw(chart){
+    const { ctx } = chart;
+    ctx.save();
+    ctx.font = '600 11px ' + Chart.defaults.font.family;
+    ctx.fillStyle = isDark() ? '#dfe6ee' : '#243142';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    chart.data.datasets.forEach((ds, i) => {
+      chart.getDatasetMeta(i).data.forEach((bar, j) => {
+        const v = ds.data[j];
+        if (!v) return;
+        const txt = fmtBRL(v).replace(/,00$/, '');
+        ctx.fillText(txt, bar.x, bar.y - 4);
+      });
+    });
+    ctx.restore();
+  }
+};
 const LEGEND_BOTTOM = { position:'bottom', labels:{ boxWidth:10, usePointStyle:true } };
 function moneyScales(){ return { x:{ grid:{ display:false } }, y:{ beginAtZero:true, grid:{ color:gridColor() }, ticks:{ callback:v => fmtBRL(v) } } }; }
 function drawCharts(c){
@@ -755,7 +775,8 @@ function drawCharts(c){
   charts.push(new Chart($('chart1'), {
     type:'bar',
     data:{ labels:c.l1, datasets:[{ label:'Faturamento', data:c.v1, backgroundColor:c.colors1, borderRadius:4 }] },
-    options:{ responsive:true, maintainAspectRatio:false,
+    plugins:[valueLabels],
+    options:{ responsive:true, maintainAspectRatio:false, layout:{ padding:{ top:20 } },
       plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label: ctx => 'Faturamento: ' + fmtBRL(ctx.parsed.y) + (c.q1 ? ' — ' + fmtInt(c.q1[ctx.dataIndex]) + ' gravações' : '') } } },
       scales: moneyScales() }
   }));
@@ -766,7 +787,8 @@ function drawCharts(c){
   } : {
     type:'bar',
     data:{ labels:c.l2, datasets:[{ label:'Faturamento', data:c.v2, backgroundColor:c.colors2, borderRadius:4 }] },
-    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label: ctx => 'Faturamento: ' + fmtBRL(ctx.parsed.y) } } }, scales: moneyScales() }
+    plugins:[valueLabels],
+    options:{ responsive:true, maintainAspectRatio:false, layout:{ padding:{ top:20 } }, plugins:{ legend:{ display:false }, tooltip:{ callbacks:{ label: ctx => 'Faturamento: ' + fmtBRL(ctx.parsed.y) } } }, scales: moneyScales() }
   }));
   charts.push(new Chart($('chart3'), {
     type:'bar',
