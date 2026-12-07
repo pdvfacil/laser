@@ -795,7 +795,23 @@ function drawCharts(c){
   charts.forEach(ch => ch.destroy()); charts = [];
   c.titles.forEach((t,i) => { $('titleChart' + (i+1)).textContent = t; });
 
-  charts.push(new Chart($('chart1'), {
+  charts.push(new Chart($('chart1'), c.daily ? {
+    // Desempenho dia a dia: mês selecionado x mês anterior
+    type:'line',
+    data:{ labels:c.daily.labels, datasets:[
+      { label:c.daily.nomeAtual, data:c.daily.atual, borderColor:PALETTE.blue, backgroundColor:PALETTE.blue,
+        tension:.3, pointRadius:3, pointHoverRadius:5, borderWidth:2.5, spanGaps:false },
+      { label:c.daily.nomeAnt, data:c.daily.anterior, borderColor:PALETTE.amber, backgroundColor:PALETTE.amber,
+        tension:.3, pointRadius:2, pointHoverRadius:5, borderWidth:2, borderDash:[5,4] },
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, interaction:{ mode:'index', intersect:false },
+      plugins:{ legend:LEGEND_BOTTOM, tooltip:{ callbacks:{
+        title: items => 'Dia ' + items[0].label,
+        label: ctx => ctx.dataset.label + ': ' + (ctx.parsed.y === null ? '—' : fmtBRL(ctx.parsed.y) + ' (' + fmtInt(c.daily.qtd[ctx.datasetIndex][ctx.dataIndex]) + ' grav.)')
+      } } },
+      scales:{ x:{ grid:{ display:false }, title:{ display:true, text:'Dia do mês' }, ticks:{ autoSkip:true, maxRotation:0 } },
+        y:{ beginAtZero:true, grid:{ color:gridColor() }, ticks:{ callback:v => fmtBRL(v) } } } }
+  } : {
     type:'bar',
     data:{ labels:c.l1, datasets:[{ label:'Faturamento', data:c.v1, backgroundColor:c.colors1, borderRadius:4 }] },
     plugins:[valueLabels],
@@ -862,8 +878,23 @@ function render(){
     if (adm) kpis.push({ cls:'com', label:`Comissão MiLaser (${periodoTxt})`, value:fmtBRL(a.v*c), delta:`${(c*100).toLocaleString('pt-BR',{maximumFractionDigits:2})}% sobre ${fmtBRL(a.v)}` });
     const six = [-5,-4,-3,-2,-1,0].map(i => addM(k,i));
     chart = {
-      titles:[ `Faturamento por semana — ${periodoTxt}`, `Últimos 6 meses`, `Produtos mais gravados — ${periodoTxt}`, `Tipos de gravação — ${periodoTxt}` ],
-      l1: W.map(x => 'Semana ' + x.w), v1: W.map(x => x.v), q1: W.map(x => x.q), colors1: W.map(() => PALETTE.blue),
+      titles:[ `Dia a dia — ${periodoTxt} x ${MESES[(p.mes+10)%12]}/${prev.slice(0,4)}`, `Últimos 6 meses`, `Produtos mais gravados — ${periodoTxt}`, `Tipos de gravação — ${periodoTxt}` ],
+      daily: (() => {
+        const diasAt = new Date(p.ano, p.mes, 0).getDate(), [pa, pm] = prev.split('-').map(Number), diasAnt = new Date(pa, pm, 0).getDate();
+        const n = Math.max(diasAt, diasAnt), hj = hoje();
+        const serie = (key, dias, corta) => {
+          const v = Array(n).fill(null), q = Array(n).fill(null);
+          for (let d = 1; d <= dias; d++){
+            const ds = key + '-' + String(d).padStart(2,'0');
+            if (corta && ds > hj) break;           // mês atual: não desenha os dias que ainda não chegaram
+            const a = agg(rowsOf(ds)); v[d-1] = a.v; q[d-1] = a.q;
+          }
+          return [v, q];
+        };
+        const [va, qa] = serie(k, diasAt, true), [vb, qb] = serie(prev, diasAnt, false);
+        return { labels: Array.from({ length:n }, (_,i) => String(i+1)), atual:va, anterior:vb, qtd:[qa, qb],
+          nomeAtual: MESES[p.mes-1] + '/' + p.ano, nomeAnt: MESES[pm-1] + '/' + pa };
+      })(),
       l2: six.map(mShort), v2: six.map(x => mAgg(x).v), colors2: six.map((x,i) => i === 5 ? PALETTE.blue : PALETTE.blueSoft), line:false
     };
     // Semanas
