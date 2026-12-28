@@ -1069,7 +1069,11 @@ function buildDashReport(p){
     el.querySelectorAll('canvas').forEach((cv, i) => {
       const dst = dsts[i]; if (!dst) return;
       const img = document.createElement('img'); img.className = 'chart-img'; img.alt = '';
-      try { img.src = cv.toDataURL('image/png'); } catch(e) {}
+      try {
+        const t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height;
+        const g = t.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, t.width, t.height); g.drawImage(cv, 0, 0);
+        img.src = t.toDataURL('image/jpeg', 0.92);
+      } catch(e) { try { img.src = cv.toDataURL('image/png'); } catch(_) {} }
       dst.closest('.chart-box') ? dst.closest('.chart-box').replaceWith(img) : dst.replaceWith(img);
     });
     c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
@@ -1081,9 +1085,14 @@ function buildDashReport(p){
   $('printArea').appendChild(box);
   return true;
 }
-$('printBtn').addEventListener('click', () => {
+$('printBtn').addEventListener('click', async () => {
   const p = getPeriod();
   if (!buildDashReport(p)) { if (p.key) buildMonthReport(p); else buildYearReport(p); }
+  // espera as imagens dos gráficos carregarem antes de abrir a impressão (senão saem em branco)
+  const imgs = [...$('printArea').querySelectorAll('img')];
+  await Promise.all(imgs.map(im => im.complete && im.naturalWidth ? null
+    : (im.decode ? im.decode() : new Promise(r => { im.onload = im.onerror = r; })).catch(() => {})));
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 150)));
   window.print();
 });
 
