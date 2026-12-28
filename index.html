@@ -284,6 +284,31 @@
     table.print-summary th, table.print-detail th{ background:#eee; }
     #printArea h3{ font-size:1rem; margin:0 0 8px; }
     #printArea .print-hint{ color:#555; font-size:.8rem; margin:-6px 0 14px; }
+
+    /* Impressão igual à Dashboard (KPIs, gráficos, semanas e rankings) — sempre em tema claro */
+    #printArea .pdash{
+      --bg:#f4f6fa; --card:#fff; --text:#1c2733; --text-soft:#5b6b7c; --border:#d5dbe3; --shadow:none;
+      --blue-bg:#e6edf9; --amber-bg:#faf1e2; --green-bg:#e5f3ec; --purple-bg:#efe7f6; --teal-bg:#e2f2f3;
+      color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    }
+    #printArea .pdash .kpis{ gap:8px; margin-bottom:12px; grid-template-columns:repeat(5,minmax(0,1fr)) !important; }
+    #printArea .pdash .kpis.k4{ grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+    #printArea .pdash .charts{ grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; }
+    #printArea .pdash .kpi{ padding:9px 11px; border-radius:10px; break-inside:avoid; }
+    #printArea .pdash .kpi .value{ font-size:.98rem; white-space:nowrap; }
+    #printArea .pdash .kpi .label{ font-size:.6rem; }
+    #printArea .pdash .charts{ gap:10px; margin-bottom:12px; }
+    #printArea .pdash .panel{ padding:10px 12px; border-radius:10px; break-inside:avoid; page-break-inside:avoid; }
+    #printArea .pdash .panel h3{ font-size:.82rem; margin:0 0 6px; }
+    #printArea .pdash .chart-img{ display:block; width:100%; height:165px; object-fit:contain; }
+    #printArea .pdash .section-title h2{ font-size:.9rem; }
+    #printArea .pdash .table-scroll{ overflow:visible; box-shadow:none; margin-bottom:12px; }
+    #printArea .pdash table.detail{ min-width:0; font-size:.66rem; }
+    #printArea .pdash table.detail th, #printArea .pdash table.detail td{ padding:4px 5px; white-space:normal; }
+    #printArea .pdash .rank-table{ font-size:.72rem; }
+    #printArea .pdash .rank-table th, #printArea .pdash .rank-table td{ padding:4px 6px; }
+    #printArea .pdash .note-sm{ font-size:.66rem; }
+    #printArea .pdash #weeksSection{ break-inside:avoid; page-break-inside:avoid; }
   }
 
   /* ---------- Modal ---------- */
@@ -1030,9 +1055,35 @@ function buildYearReport(p){
       <tbody>${ks.map((k,i) => { ac += A[i].v; return `<tr><td>${MESES[i]}</td><td>${fmtInt(A[i].q)}</td><td>${fmtBRL(A[i].v)}</td><td>${fmtBRL(A[i].q ? A[i].v/A[i].q : 0)}</td><td>${fmtBRL(ac)}</td>${adm ? `<td>${fmtBRL(A[i].v*c)}</td>` : ''}</tr>`; }).join('')}</tbody></table>
     ${printRank(entries.filter(e => e.data && e.data.startsWith(String(p.ano))))}`;
 }
+// Relatório = cópia do que está na Dashboard, do topo até "Produtos mais gravados"
+function buildDashReport(p){
+  const dash = $('dashBody');
+  if (!dash || dash.classList.contains('hidden')) return false;
+  const box = document.createElement('div'); box.className = 'pdash';
+  const kpis = $('kpiRow'); if (kpis) { const k = kpis.cloneNode(true); k.removeAttribute('id'); box.appendChild(k); }
+  const nota = $('emptyNote'); if (nota && nota.style.display !== 'none' && nota.textContent.trim()) box.appendChild(nota.cloneNode(true));
+  const blocos = [...dash.querySelectorAll(':scope > .charts')];
+  const add = el => { if (!el) return; const c = el.cloneNode(true);
+    // gráficos viram imagem (canvas não é copiado pelo cloneNode)
+    const dsts = [...c.querySelectorAll('canvas')];
+    el.querySelectorAll('canvas').forEach((cv, i) => {
+      const dst = dsts[i]; if (!dst) return;
+      const img = document.createElement('img'); img.className = 'chart-img'; img.alt = '';
+      try { img.src = cv.toDataURL('image/png'); } catch(e) {}
+      dst.closest('.chart-box') ? dst.closest('.chart-box').replaceWith(img) : dst.replaceWith(img);
+    });
+    c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    box.appendChild(c); };
+  add(blocos[0]);
+  const ws = $('weeksSection'); if (ws && !ws.classList.contains('hidden')) add(ws);
+  add(blocos[1]);   // Produtos mais gravados + Tipos de gravação
+  $('printArea').innerHTML = printHeader(p.key ? 'Relatório Mensal' : 'Relatório Anual', p.key ? mLong(p.key) : 'Ano ' + p.ano);
+  $('printArea').appendChild(box);
+  return true;
+}
 $('printBtn').addEventListener('click', () => {
   const p = getPeriod();
-  if (p.key) buildMonthReport(p); else buildYearReport(p);
+  if (!buildDashReport(p)) { if (p.key) buildMonthReport(p); else buildYearReport(p); }
   window.print();
 });
 
